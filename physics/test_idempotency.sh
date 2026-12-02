@@ -6,8 +6,8 @@ cd "$(dirname "$0")"
 JULIA="${JULIA:-$HOME/workspace/tools/julia-home/bin/julia}"
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
-"$JULIA" kernel.jl "$TMP/run1.json" >/dev/null
-"$JULIA" kernel.jl "$TMP/run2.json" >/dev/null
+"$JULIA" --project=. kernel.jl "$TMP/run1.json" >/dev/null
+"$JULIA" --project=. kernel.jl "$TMP/run2.json" >/dev/null
 if cmp -s "$TMP/run1.json" "$TMP/run2.json"; then
   echo "IDEMPOTENT: outputs are byte-identical"
   sha256sum "$TMP/run1.json"

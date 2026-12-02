@@ -3,7 +3,8 @@
 ## 構造
 - 入力層（読み取り専用）: `../weather/raw/hiroshima_s47765_2020_hourly.csv`（気象CSV）、
   `params.yaml`（全パラメータに [source] / [rule+根拠] / [判断+根拠] の典拠タグ付き）
-- 計算層: `kernel.jl`（Julia 1.13.4、標準ライブラリのみ）
+- 計算層: `kernel.jl`（Julia 1.13.4、依存: Thermodynamics.jl v1.3.0 + ClimaParams.jl v1.3.14、
+  `Project.toml` / `Manifest.toml` で版固定。飽和水蒸気圧の正本は Thermodynamics.jl）
 - 出力層: `outputs/scenarioB_2020.json`（入力ファイルへの書き戻しは禁止）
 
 ## 検証の仕組み
@@ -20,7 +21,8 @@ sh test_idempotency.sh                                       # 冪等性テス�
 ```
 
 ## 現在の計算（最小構成）
-シナリオB室内変換（Magnus式、水蒸気圧保存、室温は暖房20℃/冷房26℃にクランプ）
+シナリオB室内変換（飽和水蒸気圧は Thermodynamics.jl、水蒸気圧保存、室温は暖房20℃/冷房26℃にクランプ。
+Magnus式は `es_magnus_reference()` として照合用の参照に残置）
 → 月別RH分布（中央値・Q1・Q3・IQR・Sn・Qn）→ 閾値 RH40%/65% の横切り回数。
 加えて屋外RHの箱ひげ統計、log10蒸気圧、日内振幅の月別分布も出力する。
 

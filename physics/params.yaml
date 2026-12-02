@@ -13,10 +13,17 @@ indoor:
   vapor_pressure_preserved: true  # [判断+根拠] 室内の水蒸気圧は屋外と保存される（夏は除湿なし＝上界、冬は加湿なし）。weather-data.md 決定事項
   rh_cap_percent: 100.0  # [rule+根拠] 相対湿度の定義上の上限。飽和を超えた分は結露側であり RH としては 100 に丸める
 
+saturation_vapor_pressure:
+  provider: Thermodynamics.jl  # [source] 飽和水蒸気圧の正本（CliMA、Apache 2.0）。2026-12-02 置き換えバッチで Magnus から移行。照合: weather/clima-collation.md
+  version: 1.3.0  # [source] Thermodynamics.jl の版（Manifest.toml で固定）
+  climaparams_version: 1.3.14  # [source] ClimaParams の版（既定パラメータを使用）
+  phase: Liquid  # [rule+根拠] 水面に対する飽和水蒸気圧。0℃未満も過冷却水面基準で Magnus 参照値と揃える
+
 magnus:
-  a_hpa: 6.112  # [source] Magnus式の飽和水蒸気圧係数（0℃における飽和水蒸気圧 hPa）
-  b: 17.67  # [source] Magnus式係数（水面に対する近似式の一般値）
-  c_c: 243.5  # [source] Magnus式係数（℃）
+  # 参照・照合用（旧正本）。2026-12-02 以降、計算には使わずクロスチェックのために残す。
+  a_hpa: 6.112  # [source] Magnus式の飽和水蒸気圧係数（0℃における飽和水蒸気圧 hPa）。参照・照合用
+  b: 17.67  # [source] Magnus式係数（水面に対する近似式の一般値）。参照・照合用
+  c_c: 243.5  # [source] Magnus式係数（℃）。参照・照合用
 
 thresholds:
   rh_low_percent: 40.0  # [判断+根拠] 木材の乾燥側の目安として置く閾値（横切り回数の集計用）

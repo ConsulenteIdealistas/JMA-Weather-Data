@@ -7,7 +7,8 @@
 #              キー順は固定、数値は書式を固定）。
 #   追跡可能性 … 出力JSONに入力ハッシュと、採用したパラメータ＋典拠タグを記録する。
 #
-# 使い方: julia kernel.jl [出力JSONパス] [入力CSVパス] [シナリオ]
+# 使い方: julia --project=<このディレクトリ> kernel.jl [出力JSONパス] [入力CSVパス] [シナリオ]
+#   （Thermodynamics.jl / ClimaParams.jl に依存するため --project 指定が必須）
 #   既定の出力先: <このディレクトリ>/outputs/scenarioB_2020.json
 #   第2・第3引数を省略すると従来どおり 2020年・params.yaml のシナリオで実行し、
 #   出力JSONは従来とバイト同一になる（拡張モードでのみ追加フィールドを出す）。
@@ -18,12 +19,26 @@
 
 using SHA
 using Printf
+import Thermodynamics as TD
+import ClimaParams as CP
 
 const HERE = @__DIR__
 const PARAMS_PATH = joinpath(HERE, "params.yaml")
 const CSV_PATH = joinpath(HERE, "..", "weather", "raw", "hiroshima_s47765_2020_hourly.csv")
 
 sha256_hex(path) = bytes2hex(open(sha256, path))
+
+# ---------- 飽和水蒸気圧 es(T) [hPa]、T は ℃ ----------
+# 正本 (2026-12-02 CliMA 置き換えバッチ): Thermodynamics.jl v1.3.0 の
+# saturation_vapor_pressure（ClimaParams v1.3.14 既定値、水面 Liquid 相）。
+# 温度依存の潜熱を入れた Clausius–Clapeyron 積分形。Pa → hPa に換算。
+# 照合記録: ../weather/clima-collation.md（Magnus との最大相対差 0.396% @40℃）
+const TD_PARAM_SET = TD.Parameters.ThermodynamicsParameters(CP.create_toml_dict(Float64))
+es_td(T) = TD.saturation_vapor_pressure(TD_PARAM_SET, T + 273.15, TD.Liquid()) / 100.0
+
+# 参照・照合用（旧正本）: Magnus 式。計算には使わず、クロスチェックのために残す。
+# 係数は params.yaml の magnus 節（[source] 一般値）。
+es_magnus_reference(T, a, b, c) = a * exp(b * T / (T + c))
 
 # ---------- 最小 YAML 読み取り（このプロジェクトの params.yaml 専用） ----------
 # 対応書式: トップレベルのキー、2スペース字下げのセクション配下キー、行末コメント内の [タグ]
@@ -146,10 +161,12 @@ function main()
     scen = length(ARGS) >= 3 ? ARGS[3] : string(P["scenario"])
     heat = P["indoor.heating_setpoint_c"]; cool = P["indoor.cooling_setpoint_c"]
     rh_cap = P["indoor.rh_cap_percent"]
+    # magnus.* は参照・照合用（es_magnus_reference）にのみ使う。計算の正本は es_td。
     a = P["magnus.a_hpa"]; b = P["magnus.b"]; cc = P["magnus.c_c"]
+    _ = es_magnus_reference(0.0, a, b, cc)  # 参照関数の疎通確認（結果は使わない）
     thr_lo = P["thresholds.rh_low_percent"]; thr_hi = P["thresholds.rh_high_percent"]
     sn_c = P["robust.sn_constant"]; qn_c = P["robust.qn_constant"]
-    es(T) = a * exp(b * T / (T + cc))  # Magnus: 飽和水蒸気圧 hPa
+    es(T) = es_td(T)  # 正本: Thermodynamics.jl の飽和水蒸気圧 hPa
 
     # 2) CSV 読み取り（Shift_JIS は iconv で一時変換。原本は不変）
     tmp = mktempdir()
